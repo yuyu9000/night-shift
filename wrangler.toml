@@ -1,0 +1,28 @@
+name = "night-shift"
+account_id = "a98f6698916a7586addd1aa343439cef"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+[vars]
+LLM_BASE_URL = "https://api.groq.com/openai/v1"
+LLM_MODEL = "llama-3.3-70b-versatile"
+LLM_FALLBACK_MODEL = "llama-3.1-8b-instant"
+LIVE_TRANSCRIPT = "on"
+MAX_CALLS_PER_DAY = "60"
+MAX_CALLS_PER_CALLER_PER_DAY = "6"
+MAX_CALL_SECONDS = "300"
+PUBLIC_NUMBER = ""
+# Secrets (set with `wrangler secret put`): LLM_API_KEY, TWILIO_AUTH_TOKEN, RELAY_SECRET

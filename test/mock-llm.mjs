@@ -1,0 +1,23 @@
+// A tiny OpenAI-compatible streaming server for local tests.
+// It replies with canned text and a report tool call based on keywords.
+import http from "node:http";
+const port = Number(process.argv[2] || 8799);
+http.createServer(async (req, res) => {
+  let body = "";
+  for await (const c of req) body += c;
+  const j = JSON.parse(body);
+  const last = [...j.messages].reverse().find((m) => m.role === "user" || m.role === "system");
+  const said = String(last?.content || "").toLowerCase();
+  let text = "Okay okay, um, it's still beeping. What should I check?";
+  let tool = null;
+  if (said.includes("reboot")) { text = "Rebooting... oh no, it came back even hotter."; tool = { event: "mistake", note: "Rebooted hot servers" }; }
+  else if (said.includes("unplug")) { text = "Unplugged it. Okay, that's done."; tool = { event: "progress", note: "Unplugged the polisher" }; }
+  else if (said.includes("plug") ) { text = "It's humming again! Oh wow, it's cooling down. Thank you so much!"; tool = { event: "solved", note: "AC back on" }; }
+  else if (said.includes("silent")) { text = "Hello? Are you still there? It's getting hotter."; }
+  if (!j.tools) tool = null;
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
+  for (const w of text.split(/(?<= )/)) { send({ choices: [{ delta: { content: w } }] }); await new Promise((r) => setTimeout(r, 15)); }
+  if (tool) send({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "report", arguments: JSON.stringify(tool) } }] } }] });
+  res.write("data: [DONE]\n\n"); res.end();
+}).listen(port, () => console.log("mock llm on", port));
