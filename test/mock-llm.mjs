@@ -19,5 +19,8 @@ http.createServer(async (req, res) => {
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
   for (const w of text.split(/(?<= )/)) { send({ choices: [{ delta: { content: w } }] }); await new Promise((r) => setTimeout(r, 15)); }
   if (tool) send({ choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", function: { name: "report", arguments: JSON.stringify(tool) } }] } }] });
+  // Usage arrives in a last chunk, like OpenAI-compatible APIs with include_usage.
+  const promptTokens = Math.round(JSON.stringify(j.messages).length / 4);
+  send({ choices: [], usage: { prompt_tokens: promptTokens, completion_tokens: Math.round(text.length / 4) + 20, prompt_tokens_details: { cached_tokens: Math.max(0, promptTokens - 200) }, completion_tokens_details: { reasoning_tokens: 20 } } });
   res.write("data: [DONE]\n\n"); res.end();
 }).listen(port, () => console.log("mock llm on", port));

@@ -15,5 +15,8 @@
     "ws": "^8.23.2"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@sentry/cloudflare": "^11.29.0"
+  }
 }

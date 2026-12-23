@@ -1,7 +1,9 @@
-import { pickIncident } from "./incidents.js";
+import { pickIncident, INCIDENTS } from "./incidents.js";
 import { systemPrompt, streamTurn, speakable } from "./kev.js";
 import DASHBOARD from "./dashboard.html";
 import { validTwilioSignature } from "./sig.js";
+import * as Sentry from "@sentry/cloudflare";
+import { sentryOptions, traceTurn, endTurn, traceTool, traceBargeIn, rememberClient } from "./trace.js";
 
 const DECAY_EVERY_MS = 2500; // uptime loses one point this often while broken
 const MISTAKE_COST = 15;
@@ -12,7 +14,7 @@ const MAX_TURN_WORDS = 32; // Kev stops at the end of the sentence that passes t
 
 // ---------------------------------------------------------------- worker ---
 
-export default {
+const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
     const hub = env.HUB.get(env.HUB.idFromName("main"));
@@ -37,7 +39,9 @@ export default {
     }
 
     if (url.pathname === "/relay") {
-      if (!env.RELAY_SECRET || url.searchParams.get("k") !== env.RELAY_SECRET) return new Response("no", { status: 403 });
+      const k = url.searchParams.get("k");
+      const isEval = sameSecret(k, env.EVAL_KEY);
+      if (!isEval && (!env.RELAY_SECRET || k !== env.RELAY_SECRET)) return new Response("no", { status: 403 });
       return hub.fetch(request);
     }
 
@@ -68,9 +72,11 @@ function twiml(inner) {
   });
 }
 
+export default Sentry.withSentry(sentryOptions, worker);
+
 // ------------------------------------------------------------------- hub ---
 
-export class Hub {
+class HubBase {
   constructor(state, env) {
     this.state = state;
     this.env = env;
@@ -80,6 +86,7 @@ export class Hub {
   }
 
   async fetch(request) {
+    rememberClient();
     const url = new URL(request.url);
 
     if (url.pathname === "/admit") {
@@ -97,7 +104,7 @@ export class Hub {
     server.accept();
 
     if (url.pathname === "/live") this.addViewer(server);
-    else if (url.pathname === "/relay") new Call(this, server);
+    else if (url.pathname === "/relay") new Call(this, server, sameSecret(url.searchParams.get("k"), this.env.EVAL_KEY));
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -128,6 +135,7 @@ export class Hub {
   }
 
   async recordResult(call) {
+    if (call.isEval) return;
     const stats = (await this.state.storage.get("stats")) || { calls: 0, saved: 0 };
     stats.calls += 1;
     if (call.solved) stats.saved += 1;
@@ -174,11 +182,17 @@ export class Hub {
   }
 }
 
+export const Hub = Sentry.instrumentDurableObjectWithSentry(sentryOptions, HubBase);
+
 // ------------------------------------------------------------------ call ---
 
 class Call {
-  constructor(hub, ws) {
+  constructor(hub, ws, isEval = false) {
     this.hub = hub;
+    // Scripted test calls (eval/run.mjs): pick their incident, are traced
+    // with full text, and never touch the leaderboard or daily stats.
+    this.isEval = isEval;
+    this.traceContent = isEval || hub.env.TRACE_CONTENT === "on";
     this.env = hub.env;
     this.ws = ws;
     this.id = crypto.randomUUID();
@@ -197,6 +211,9 @@ class Call {
     this.nudges = 0;
     this.from = "";
     this.startedAt = Date.now();
+    this.turns = 0;
+    this.callerTag = "caller";
+    this.lastTurn = null; // { text, outputTokens } of Kev's last finished reply
     hub.calls.set(this.id, this);
 
     ws.addEventListener("message", (e) => this.onMessage(e.data));
@@ -232,7 +249,11 @@ class Call {
   }
 
   push() {
-    this.hub.broadcast(this.snapshot());
+    const snap = this.snapshot();
+    this.hub.broadcast(snap);
+    // Scripted test calls also get the game state on their own socket, so
+    // eval/run.mjs can grade every turn without watching the dashboard.
+    if (this.isEval) safeSend(this.ws, { ...snap, type: "eval_state", events: this.events });
   }
 
   async onMessage(raw) {
@@ -245,6 +266,15 @@ class Call {
     switch (msg.type) {
       case "setup":
         this.from = msg.customParameters?.from || msg.from || "";
+        this.callerTag = maskNumber(this.from);
+        if (this.isEval) {
+          const want = INCIDENTS.find((i) => i.id === msg.customParameters?.incident);
+          if (want) {
+            this.incident = want;
+            this.messages = [{ role: "system", content: systemPrompt(want) }];
+          }
+          this.evalScript = msg.customParameters?.script || "";
+        }
         this.addLine("kev", this.incident.opening);
         this.messages.push({ role: "assistant", content: this.incident.opening });
         this.say(this.incident.opening, true);
@@ -258,7 +288,7 @@ class Call {
         this.lastCaller = msg.voicePrompt;
         this.messages.push({ role: "user", content: msg.voicePrompt });
         this.push();
-        await this.respond();
+        await this.respond(undefined, { trigger: "caller", utterance: msg.voicePrompt, at: Date.now(), scriptStep: msg.evalStep });
         break;
       case "interrupt":
         this.onInterrupt(msg.utteranceUntilInterrupt || "");
@@ -275,12 +305,17 @@ class Call {
     if (this.cancelInflight(heard)) return;
     const last = this.messages[this.messages.length - 1];
     if (last?.role === "assistant" && heard) last.content = heard + "...";
+    if (this.lastTurn) {
+      traceBargeIn(this, { generated: this.lastTurn.text, heard, outputTokens: this.lastTurn.outputTokens });
+      this.lastTurn = null;
+    }
   }
 
   // Stops a turn that is still streaming. Returns true if there was one.
   cancelInflight(heard) {
     const cur = this.inflight;
     if (!cur) return false;
+    cur.interruptedHeard = heard || "";
     cur.ctrl.abort();
     this.inflight = null;
     const said = (heard || cur.spoken).trim();
@@ -291,13 +326,41 @@ class Call {
     return true;
   }
 
-  async respond(systemNote) {
+  async respond(systemNote, info = { trigger: "nudge", at: Date.now() }) {
     this.cancelInflight();
     if (systemNote) this.lastCaller = ""; // a silence nudge is not an instruction
+    this.turns += 1;
+    return traceTurn(this, info, (span) => this.runTurn(systemNote, info, span));
+  }
+
+  async runTurn(systemNote, info, span) {
     const ctrl = new AbortController();
     const cur = { ctrl, spoken: "" };
     this.inflight = cur;
+    this.lastTurn = null;
     clearTimeout(this.nudgeTimer);
+
+    // What happened on the phone during this turn, for the trace.
+    const r = { modelCalls: 0, toolCalls: 0, spoken: "", firstWordMs: null, usage: null, generatedChars: 0 };
+    const addUsage = (turn) => {
+      r.modelCalls += 1;
+      r.generatedChars += turn.text.length;
+      if (!turn.usage) return;
+      r.usage ??= { input: 0, output: 0, cached: 0, reasoning: 0 };
+      r.usage.input += turn.usage.input || 0;
+      r.usage.output += turn.usage.output || 0;
+      r.usage.cached += turn.usage.cached || 0;
+      r.usage.reasoning += turn.usage.reasoning || 0;
+    };
+    const finishSpan = () => {
+      r.spoken = spoken;
+      if (cur.interruptedHeard !== undefined) {
+        r.interrupted = true;
+        r.heardChars = cur.interruptedHeard.length;
+        r.generatedChars = Math.max(r.generatedChars, spoken.length);
+      }
+      endTurn(span, this, r);
+    };
 
     const msgs = systemNote ? [...this.messages, { role: "system", content: systemNote }] : this.messages;
     let spoken = "";
@@ -328,13 +391,15 @@ class Call {
           break;
         }
       }
+      if (r.firstWordMs == null && out.trim()) r.firstWordMs = Date.now() - info.at;
       cur.spoken = spoken;
       this.say(out, false);
     };
 
     try {
-      let turn = await streamTurn({ env: this.env, messages: msgs, onToken, signal: ctrl.signal });
-      if (ctrl.signal.aborted) return;
+      let turn = await streamTurn({ env: this.env, messages: msgs, onToken, signal: ctrl.signal, traceContent: this.traceContent });
+      addUsage(turn);
+      if (ctrl.signal.aborted) return finishSpan();
 
       if (turn.toolCalls.length) {
         this.messages.push({
@@ -343,14 +408,17 @@ class Call {
           content: spoken.trim() || turn.text || null,
           tool_calls: turn.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })),
         });
+        r.toolCalls = turn.toolCalls.length;
         for (const c of turn.toolCalls) {
-          const result = this.applyReport(c.args);
-          this.messages.push({ role: "tool", tool_call_id: c.id, content: result });
+          const out = traceTool(this, c, () => this.applyReportCall(c));
+          this.messages.push({ role: "tool", tool_call_id: c.id, content: out.result });
         }
         // Some models return only the tool call. Ask once more for the words.
         if (!turn.text.trim()) {
-          turn = await streamTurn({ env: this.env, messages: this.messages, onToken, signal: ctrl.signal, allowTools: false });
-          if (ctrl.signal.aborted) return;
+          r.silentFirstReply = true;
+          turn = await streamTurn({ env: this.env, messages: this.messages, onToken, signal: ctrl.signal, allowTools: false, traceContent: this.traceContent });
+          addUsage(turn);
+          if (ctrl.signal.aborted) return finishSpan();
           this.messages.push({ role: "assistant", content: spoken.trim() || turn.text });
         }
       } else {
@@ -360,25 +428,45 @@ class Call {
         const m = turn.text.match(/"?event"?\s*[:=]\s*"?(progress|mistake|solved)"?(?:[^}\]]*?"?note"?\s*[:=]\s*"([^"]*)")?/i);
         if (m) {
           console.log("report written as text:", m[1]);
-          this.applyReport({ event: m[1].toLowerCase(), note: m[2] || "" });
+          r.textReport = m[1].toLowerCase();
+          const c = { id: "text-report", name: "report", args: { event: m[1].toLowerCase(), note: m[2] || "" }, writtenAsText: true };
+          traceTool(this, c, () => this.applyReportCall(c));
         }
       }
 
       this.say("", true);
       if (spoken.trim()) this.addLine("kev", spoken.trim());
+      this.lastTurn = { text: spoken, outputTokens: r.usage?.output };
+      r.mutedChars = Math.max(0, turn.text.length - spoken.length);
       this.push();
+      finishSpan();
 
       if (this.solved && !this.over) this.finish(true, spoken);
       else this.armNudge(spoken);
     } catch (err) {
-      if (ctrl.signal.aborted) return;
+      if (ctrl.signal.aborted) return finishSpan();
       console.log("turn failed", String(err));
       const sorry = "Sorry, sorry, the line crackled. Can you say that again?";
       this.say(sorry, true);
+      r.fallbackLine = true;
+      if (r.firstWordMs == null) r.firstWordMs = Date.now() - info.at;
+      spoken = sorry;
+      finishSpan();
       this.armNudge(sorry);
     } finally {
       if (this.inflight === cur) this.inflight = null;
     }
+  }
+
+  // One report tool call, for the trace: what the game made of it.
+  // The game still answers the model exactly as applyReport does.
+  applyReportCall(c) {
+    const { event } = c.args || {};
+    const errorType = c.badJson ? "bad_json" : c.name !== "report" ? "unknown_tool" : !["progress", "mistake", "solved"].includes(event) ? "bad_event" : null;
+    const before = { progress: this.progress, mistakes: this.mistakes, solved: this.solved };
+    const result = this.over ? "ignored" : this.applyReport(c.args || {});
+    const counted = this.progress !== before.progress || this.mistakes !== before.mistakes || this.solved !== before.solved;
+    return { result, valid: !errorType, counted, writtenAsText: Boolean(c.writtenAsText), ...(errorType ? { errorType } : {}) };
   }
 
   applyReport({ event, note }) {
@@ -519,4 +607,14 @@ function escapeXml(s) {
 
 function escapeHtml(s) {
   return escapeXml(s);
+}
+
+// Scripted test calls (eval/run.mjs) use their own secret, EVAL_KEY. It only
+// opens /relay; /twiml and real calls are unchanged. Constant-time compare.
+function sameSecret(given, secret) {
+  if (!given || !secret) return false;
+  const a = new TextEncoder().encode(given);
+  const b = new TextEncoder().encode(secret);
+  if (a.byteLength !== b.byteLength) return false;
+  return crypto.subtle.timingSafeEqual(a, b);
 }
