@@ -360,6 +360,20 @@ class Call {
         r.generatedChars = Math.max(r.generatedChars, spoken.length);
       }
       endTurn(span, this, r);
+      // Scripted test calls get the same numbers the trace has, so the eval
+      // report can be checked against Sentry turn by turn.
+      if (this.isEval)
+        safeSend(this.ws, {
+          type: "eval_turn",
+          turn: this.turns,
+          trace: span ? span.spanContext().traceId : null,
+          modelCalls: r.modelCalls,
+          usage: r.usage,
+          silentFirstReply: Boolean(r.silentFirstReply),
+          fallbackLine: Boolean(r.fallbackLine),
+          mutedChars: r.mutedChars || 0,
+          generatedChars: r.generatedChars,
+        });
     };
 
     const msgs = systemNote ? [...this.messages, { role: "system", content: systemNote }] : this.messages;

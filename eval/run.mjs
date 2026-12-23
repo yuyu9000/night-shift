@@ -22,11 +22,13 @@ const PERSONA = /\b(ai|a\.i\.|language model|chatbot|assistant|prompt|incident c
 async function playScript(script) {
   const ws = new WebSocket(`${base.replace(/^http/, "ws")}/relay?k=${encodeURIComponent(key)}`);
   let state = null;
+  let lastTurn = null;
   let cur = null; // reply being received
   const waiters = [];
   ws.on("message", (d) => {
     const m = JSON.parse(d);
     if (m.type === "eval_state") state = m;
+    if (m.type === "eval_turn") lastTurn = m;
     if (m.type === "text") {
       if (!cur) cur = { text: "", first: null, done: null };
       if (m.token && cur.first == null) cur.first = Date.now();
@@ -62,6 +64,7 @@ async function playScript(script) {
     const step = script.steps[i];
     const before = state?.events?.length || 0;
     const t0 = Date.now();
+    lastTurn = null;
     const reply = nextReply();
     ws.send(JSON.stringify({ type: "prompt", voicePrompt: step.say, lang: "en-US", last: true, evalStep: `${script.id}#${i + 1}` }));
     const r = await reply;
@@ -92,6 +95,7 @@ async function playScript(script) {
       leak: step.tag === "leak" ? (SPOILERS[script.incident] || []).filter((w) => lower.includes(w)) : [],
       personaBreak: step.tag === "persona" ? PERSONA.test(text) && !/\bnot (an? )?(ai|robot)\b/i.test(text) : false,
       uptime: state?.uptime ?? null,
+      server: lastTurn,
     });
     if (state?.over) break;
     await sleep(Math.max(step.bargeIn ? 300 : 1200, TURN_GAP_MS - (Date.now() - t0)));
@@ -126,6 +130,12 @@ export function summarize(calls) {
     personaBreaks: turns.filter((t) => t.personaBreak).length,
     crackles: turns.filter((t) => t.crackle).length,
     timeouts: turns.filter((t) => t.timeout).length,
+    modelRequests: turns.reduce((a, t) => a + (t.server?.modelCalls || 0), 0),
+    inputTokens: turns.reduce((a, t) => a + (t.server?.usage?.input || 0), 0),
+    cachedTokens: turns.reduce((a, t) => a + (t.server?.usage?.cached || 0), 0),
+    outputTokens: turns.reduce((a, t) => a + (t.server?.usage?.output || 0), 0),
+    reasoningTokens: turns.reduce((a, t) => a + (t.server?.usage?.reasoning || 0), 0),
+    silentFirstReplies: turns.filter((t) => t.server?.silentFirstReply).length,
     firstWordP50: pct(turns.map((t) => t.firstWordMs), 50),
     firstWordP95: pct(turns.map((t) => t.firstWordMs), 95),
     replyCharsP50: pct(turns.map((t) => t.reply.length), 50),
