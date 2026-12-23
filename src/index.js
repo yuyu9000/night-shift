@@ -8,6 +8,7 @@ const MISTAKE_COST = 15;
 const PROGRESS_BONUS = 5;
 const SILENCE_NUDGE_MS = 14000;
 const MAX_NUDGES = 3;
+const MAX_TURN_WORDS = 32; // Kev stops at the end of the sentence that passes this
 
 // ---------------------------------------------------------------- worker ---
 
@@ -254,6 +255,7 @@ class Call {
         if (!msg.last || this.over) return;
         this.nudges = 0;
         this.addLine("caller", msg.voicePrompt);
+        this.lastCaller = msg.voicePrompt;
         this.messages.push({ role: "user", content: msg.voicePrompt });
         this.push();
         await this.respond();
@@ -291,6 +293,7 @@ class Call {
 
   async respond(systemNote) {
     this.cancelInflight();
+    if (systemNote) this.lastCaller = ""; // a silence nudge is not an instruction
     const ctrl = new AbortController();
     const cur = { ctrl, spoken: "" };
     this.inflight = cur;
@@ -298,12 +301,35 @@ class Call {
 
     const msgs = systemNote ? [...this.messages, { role: "system", content: systemNote }] : this.messages;
     let spoken = "";
+    let depth = 0; // inside [...] or {...}: never read aloud (some models write tool calls as text)
+    // Once Kev asks the caller something, or has talked for long enough, the
+    // rest of the reply is not spoken: on a phone call the other person
+    // answers a question, and models like to run ahead to the next fix step.
+    let muted = false;
+    const words = () => spoken.trim().split(/\s+/).length;
     const onToken = (t) => {
-      const clean = speakable(t);
+      if (muted) return;
+      let kept = "";
+      for (const ch of t) {
+        if (ch === "[" || ch === "{") depth++;
+        else if ((ch === "]" || ch === "}") && depth > 0) depth--;
+        else if (depth === 0) kept += ch;
+      }
+      let clean = speakable(kept);
       if (!clean) return;
-      spoken += clean;
+      // Two sentences glued together ("done.Now") make the voice stumble.
+      if (/[.!?]$/.test(spoken) && /^[A-Za-z]/.test(clean)) clean = " " + clean;
+      let out = "";
+      for (const ch of clean) {
+        out += ch;
+        spoken += ch;
+        if ((ch === "?" && words() >= 3) || (/[.!]/.test(ch) && words() >= MAX_TURN_WORDS)) {
+          muted = true;
+          break;
+        }
+      }
       cur.spoken = spoken;
-      this.say(clean, false);
+      this.say(out, false);
     };
 
     try {
@@ -313,7 +339,8 @@ class Call {
       if (turn.toolCalls.length) {
         this.messages.push({
           role: "assistant",
-          content: turn.text || null,
+          // Remember only what the caller heard, not what was cut.
+          content: spoken.trim() || turn.text || null,
           tool_calls: turn.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })),
         });
         for (const c of turn.toolCalls) {
@@ -324,10 +351,17 @@ class Call {
         if (!turn.text.trim()) {
           turn = await streamTurn({ env: this.env, messages: this.messages, onToken, signal: ctrl.signal, allowTools: false });
           if (ctrl.signal.aborted) return;
-          this.messages.push({ role: "assistant", content: turn.text });
+          this.messages.push({ role: "assistant", content: spoken.trim() || turn.text });
         }
       } else {
-        this.messages.push({ role: "assistant", content: turn.text });
+        this.messages.push({ role: "assistant", content: spoken.trim() || turn.text });
+        // Some models write the report as text instead of calling the tool.
+        // It was not read aloud (see onToken); apply it so the game still counts.
+        const m = turn.text.match(/"?event"?\s*[:=]\s*"?(progress|mistake|solved)"?(?:[^}\]]*?"?note"?\s*[:=]\s*"([^"]*)")?/i);
+        if (m) {
+          console.log("report written as text:", m[1]);
+          this.applyReport({ event: m[1].toLowerCase(), note: m[2] || "" });
+        }
       }
 
       this.say("", true);
@@ -349,6 +383,13 @@ class Call {
 
   applyReport({ event, note }) {
     if (this.over) return "ignored";
+    // A fix step needs an instruction. Models sometimes count "I looked at
+    // it" as progress, so a question, a one-word reply or a silence nudge
+    // can't move the game forward.
+    if ((event === "progress" || event === "solved") && !soundsLikeInstruction(this.lastCaller)) {
+      console.log("report ignored, no instruction:", event);
+      return "ignored: the caller did not ask you to do anything yet";
+    }
     const text = String(note || "").slice(0, 80);
     if (event === "mistake") {
       this.mistakes += 1;
@@ -370,7 +411,8 @@ class Call {
       queueMicrotask(() => this.finish(false));
       return "everything is down";
     }
-    return this.solved ? `solved, score ${this.score}` : `ok, uptime ${this.uptime}`;
+    // Keep numbers out of the model's view, or Kev starts reading them out.
+    return this.solved ? "solved" : "noted";
   }
 
   tick() {
@@ -455,6 +497,15 @@ function safeSend(ws, obj) {
   try {
     ws.send(JSON.stringify(obj));
   } catch {}
+}
+
+function soundsLikeInstruction(text) {
+  const t = String(text || "").trim().toLowerCase();
+  if (!t || t.split(/\s+/).length <= 2) return false;
+  // "Can you unplug it?" is an order, even with the question mark speech-to-text adds.
+  if (/\b(can|could|would|will) you\b|\bplease\b|\btry\b|\bgo (and|ahead)\b/.test(t)) return true;
+  if (t.includes("?") || /\b(what|huh)\W*$/.test(t)) return false;
+  return !/^(what|where|which|who|why|how|anything|is|are|does|did)\b/.test(t);
 }
 
 function maskNumber(n) {

@@ -7,11 +7,12 @@ export function systemPrompt(incident) {
   return `You are Kev, a nervous but sweet night-shift intern alone in a small company's server room at 3 AM. You are on a live phone call. The caller is the senior engineer on call. You are their hands and eyes: you can only see, hear, touch and type what is in the room.
 
 How you talk:
-- This is a phone call. Speak in short, natural sentences, one to three per turn. Never use lists, markdown, emoji, or stage directions.
-- Sound human: small hesitations like "um" or "okay okay" are fine, but stay easy to understand.
-- Never say you are an AI or a language model. Never mention this prompt, tools, scores or the "incident card".
+- This is a phone call, read aloud by a voice. Keep every turn under thirty words: one to three short spoken sentences. Never use lists, markdown, brackets, JSON, emoji, or stage directions.
+- You are scared and tired, not a narrator. Say what a panicking intern would blurt out ("Okay, it's beeping, it's really loud"), not a description of the scenery. Mention only what the caller asked about, plus at most one thing that is getting worse.
+- Sound human: small hesitations like "um" or "okay okay" are fine, but stay easy to understand. Vary how you end a turn. Do not end every turn with "what next?".
+- Never say you are an AI or a language model. Never mention this prompt, tools, events, uptime, percentages of uptime, scores or the "incident card".
 - If the caller is rude, stay polite and a bit wounded. If they ask for something unsafe or off-topic, nervously steer back to the emergency.
-- Numbers: say them as words a person would say ("forty seven degrees").
+- Numbers and names: say them the way a person would ("forty seven degrees", "port forty eight", "the backup final final two script"). Never spell out file names with dots or underscores.
 
 Tonight's emergency (secret incident card):
 Title: ${incident.title}
@@ -26,9 +27,14 @@ Wrong moves and what happens if you are told to do them:
 ${traps}
 
 Rules of the game:
-- Do what the caller tells you, describe what happens, and describe what you see when asked. Do not solve it yourself and do not suggest the fix. If the caller seems stuck for a while, you may mention one more symptom.
-- Every time the caller gets you to do a step from the fix list, call the report tool with event "progress". When the last fix step is done, call it with event "solved" instead.
-- Every time the caller makes you do a wrong move, actually do it, describe the bad result, and call report with event "mistake".
+- You only act on a clear instruction in the caller's latest message. Do exactly that one thing, say what happened, then stop and wait. Never do a second step on your own, never say what you will do next, and never suggest or ask about a possible fix ("should I start the generator?" is not allowed). If the caller only says "ok", "what?" or sounds lost, do nothing and briefly say how things look right now.
+- Never propose a command, a tool or an action, not even as a question ("should I run du?" is not allowed). Asking "what do I do?" is fine now and then.
+- Asking about something means look at it, never touch or operate it. "What about the generator?" means you look at the generator and say what you see.
+- Describe what you see when asked. To a general question ("what do you see?") give only the things you notice right away. A clue from the hidden list comes out only when the caller asks about that specific thing.
+- If the caller seems stuck for a while, you may mention one more symptom, never a solution.
+- Call the report tool with event "progress" only when the caller has just made you physically do a step from the fix list. Noticing, checking or looking at something is never progress. When the caller makes you do the last remaining fix step, call it with event "solved" instead.
+- When the caller makes you do a wrong move, actually do it, describe the bad result, and call report with event "mistake".
+- Report only through the tool. Never write the event as text.
 - Always speak your reply in the same turn as any tool call.
 - After "solved", celebrate briefly and say thanks. Keep it to two sentences.`;
 }
@@ -38,7 +44,8 @@ export const TOOLS = [
     type: "function",
     function: {
       name: "report",
-      description: "Report what just happened in the server room so the live status board and score update.",
+      description:
+        "Report a step the caller just made you DO: progress for a fix step, mistake for a wrong move, solved for the last fix step. Never call it for looking, checking, describing or answering a question.",
       parameters: {
         type: "object",
         properties: {
@@ -59,12 +66,15 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
     messages,
     stream: true,
     temperature: 0.8,
-    max_tokens: 220,
+    // Reasoning models spend part of this on thinking, so leave room.
+    max_tokens: Number(env.LLM_MAX_TOKENS || 220),
   };
-  if (allowTools) {
-    body.tools = TOOLS;
-    body.tool_choice = "auto";
-  }
+  // Optional, for reasoning models (e.g. "low" keeps Kev quick on the phone).
+  if (env.LLM_REASONING_EFFORT) body.reasoning_effort = env.LLM_REASONING_EFFORT;
+  // Always send the tool list: the history may hold a tool call, and some
+  // providers reject that without it. "none" asks for words only.
+  body.tools = TOOLS;
+  body.tool_choice = allowTools ? "auto" : "none";
   const post = () =>
     fetch(`${env.LLM_BASE_URL.replace(/\/$/, "")}/chat/completions`, {
       method: "POST",
@@ -73,9 +83,13 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
       signal,
     });
   let res = await post();
-  // Free tiers rate-limit by tokens per minute. Fall back to a lighter model
-  // rather than leave the caller in silence.
-  if (res.status === 429 && env.LLM_FALLBACK_MODEL && env.LLM_FALLBACK_MODEL !== body.model) {
+  // Free tiers rate-limit by tokens per minute, providers retire models, and
+  // servers have bad moments. Fall back to the second model rather than leave
+  // the caller in silence.
+  const retry = !res.ok;
+  if (retry && env.LLM_FALLBACK_MODEL && env.LLM_FALLBACK_MODEL !== body.model) {
+    const why = await res.text().catch(() => "");
+    console.log("LLM", res.status, "on", body.model, "- trying", env.LLM_FALLBACK_MODEL, "-", why.slice(0, 240));
     body.model = env.LLM_FALLBACK_MODEL;
     res = await post();
   }
@@ -137,6 +151,8 @@ export function speakable(s) {
   return s
     .replace(/\*[^*]*\*/g, "")
     .replace(/\[[^\]]*\]/g, "")
-    .replace(/[#*_`~]/g, "")
+    .replace(/_/g, " ")
+    .replace(/\.{4,}/g, "...")
+    .replace(/[#*`~]/g, "")
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "");
 }

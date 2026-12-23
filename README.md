@@ -52,7 +52,7 @@ npx wrangler deploy
 
 Then in the Twilio console, set your number's **A call comes in** webhook to `https://<your-worker>.workers.dev/twiml` (HTTP POST). Set `PUBLIC_NUMBER` in `wrangler.toml` so the dashboard shows it.
 
-Settings live in `wrangler.toml`: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` (used automatically on a 429), `MAX_CALLS_PER_DAY`, `MAX_CALLS_PER_CALLER_PER_DAY`, `MAX_CALL_SECONDS`, `LIVE_TRANSCRIPT`, plus optional `TTS_PROVIDER` and `TTS_VOICE`.
+Settings live in `wrangler.toml`: `LLM_BASE_URL`, `LLM_MODEL`, `LLM_FALLBACK_MODEL` (used automatically when the first model returns an error or a 429), `LLM_REASONING_EFFORT` and `LLM_MAX_TOKENS` (for reasoning models such as `openai/gpt-oss-120b`), `MAX_CALLS_PER_DAY`, `MAX_CALLS_PER_CALLER_PER_DAY`, `MAX_CALL_SECONDS`, `LIVE_TRANSCRIPT`, plus optional `TTS_PROVIDER` and `TTS_VOICE`.
 
 ### Local test without a phone
 

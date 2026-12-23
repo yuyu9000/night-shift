@@ -18,8 +18,10 @@ new_sqlite_classes = ["Hub"]
 
 [vars]
 LLM_BASE_URL = "https://api.groq.com/openai/v1"
-LLM_MODEL = "llama-3.3-70b-versatile"
-LLM_FALLBACK_MODEL = "llama-3.1-8b-instant"
+LLM_MODEL = "openai/gpt-oss-120b"
+LLM_FALLBACK_MODEL = "openai/gpt-oss-20b"
+LLM_REASONING_EFFORT = "low"
+LLM_MAX_TOKENS = "450"
 LIVE_TRANSCRIPT = "on"
 MAX_CALLS_PER_DAY = "60"
 MAX_CALLS_PER_CALLER_PER_DAY = "6"
