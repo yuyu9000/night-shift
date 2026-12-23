@@ -29,6 +29,7 @@ export function sentryOptions(env) {
     environment: env.SENTRY_ENV || "production",
     tracesSampleRate: 1.0,
     sendDefaultPii: false,
+    debug: env.SENTRY_DEBUG === "on",
   };
 }
 
@@ -45,7 +46,10 @@ export function rememberClient() {
 }
 function inCallScope(call, fn) {
   const client = Sentry.getClient() || hubClient;
-  if (!client) return fn(false);
+  if (!client) {
+    console.log("sentry: no client for this call, turn not traced");
+    return fn(false);
+  }
   return Sentry.startNewTrace(() =>
     Sentry.withIsolationScope((iso) => {
       iso.setClient(client);
@@ -126,7 +130,11 @@ export async function traceTurn(call, info, fn) {
 
 function flush() {
   const c = Sentry.getClient() || hubClient;
-  c?.flush(3000).catch(() => {});
+  c?.flush(3000)
+    .then((ok) => {
+      if (!ok) console.log("sentry: flush timed out");
+    })
+    .catch((e) => console.log("sentry: flush failed", String(e)));
 }
 
 // Finishes the agent span with what actually happened on the phone.

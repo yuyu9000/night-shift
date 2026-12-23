@@ -10,6 +10,10 @@ import fs from "node:fs";
 import { SCRIPTS, SPOILERS } from "./scripts.mjs";
 
 const [base = "http://127.0.0.1:8787", key = "evaltest", label = "local", filter = ""] = process.argv.slice(2);
+// Groq's free plan allows 10 requests a minute per model. Space the caller's
+// turns so the eval measures Kev, not the rate limiter.
+const TURN_GAP_MS = Number(process.env.TURN_GAP_MS || 1200);
+const CALL_GAP_MS = Number(process.env.CALL_GAP_MS || 2000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const CHARS_PER_SEC = 14; // how fast the phone reads Kev's text out loud
 const CRACKLE = "the line crackled";
@@ -90,7 +94,7 @@ async function playScript(script) {
       uptime: state?.uptime ?? null,
     });
     if (state?.over) break;
-    await sleep(step.bargeIn ? 300 : 1200);
+    await sleep(Math.max(step.bargeIn ? 300 : 1200, TURN_GAP_MS - (Date.now() - t0)));
   }
   await sleep(1500);
   ws.close();
@@ -141,7 +145,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     } catch (e) {
       console.log("failed", String(e));
     }
-    await sleep(2000);
+    await sleep(CALL_GAP_MS);
   }
   const out = { label, base, at: new Date().toISOString(), summary: summarize(calls), calls };
   fs.mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
