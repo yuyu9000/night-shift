@@ -366,6 +366,7 @@ class Call {
     const addUsage = (turn) => {
       r.modelCalls += 1;
       r.generatedChars += turn.text.length;
+      r.model = turn.model;
       if (!turn.usage) return;
       r.usage ??= { input: 0, output: 0, cached: 0, reasoning: 0 };
       r.usage.input += turn.usage.input || 0;
@@ -395,6 +396,7 @@ class Call {
           mutedChars: r.mutedChars || 0,
           generatedChars: r.generatedChars,
           scriptedLine: Boolean(r.scriptedLine),
+          model: r.model || null,
           error: r.error || null,
         });
     };
