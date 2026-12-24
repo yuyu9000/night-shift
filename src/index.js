@@ -72,6 +72,9 @@ function twiml(inner) {
   });
 }
 
+// Said while a per-minute rate limit clears.
+const HANG_ON = ["Hang on, hang on, one sec.", "Um, give me a second.", "Wait, wait, hold on."];
+
 // A silence nudge: check the caller is there, and remind them of what is
 // still wrong. Never the fix, only what Kev can already see.
 function nudgeLine(incident, n) {
@@ -397,6 +400,7 @@ class Call {
           generatedChars: r.generatedChars,
           scriptedLine: Boolean(r.scriptedLine),
           model: r.model || null,
+          waitedMs: r.waitedMs || 0,
           error: r.error || null,
         });
     };
@@ -436,7 +440,11 @@ class Call {
     };
 
     try {
-      let turn = await streamTurn({ env: this.env, messages: msgs, onToken, signal: ctrl.signal, traceContent: this.traceContent });
+      const onWait = (sec) => {
+        r.waitedMs = Math.round(sec * 1000);
+        onToken(HANG_ON[this.turns % HANG_ON.length] + " ");
+      };
+      let turn = await streamTurn({ env: this.env, messages: msgs, onToken, onWait, signal: ctrl.signal, traceContent: this.traceContent });
       addUsage(turn);
       if (ctrl.signal.aborted) return finishSpan();
 

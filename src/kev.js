@@ -63,9 +63,12 @@ export const TOOLS = [
 // Streams one assistant turn. Calls onToken(text) for each text delta.
 // Returns { text, toolCalls: [{id, name, args}], usage, model }.
 // Every HTTP attempt is traced as its own gen_ai.chat span (see trace.js).
-export async function streamTurn({ env, messages, onToken, signal, allowTools = true, traceContent = false }) {
+export async function streamTurn({ env, messages, onToken, onWait, signal, allowTools = true, traceContent = false }) {
   const models = [env.LLM_MODEL];
-  if (env.LLM_FALLBACK_MODEL && env.LLM_FALLBACK_MODEL !== env.LLM_MODEL) models.push(env.LLM_FALLBACK_MODEL);
+  // Comma-separated: on the free tier each model has its own daily request
+  // cap, so every extra fallback is another hundred turns a day.
+  for (const m of String(env.LLM_FALLBACK_MODEL || "").split(",").map((x) => x.trim()))
+    if (m && !models.includes(m)) models.push(m);
 
   // A per-minute limit clears in seconds. If both models say 429 with a
   // short retry-after, wait it out once rather than crackle at the caller.
@@ -82,7 +85,10 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
       max_tokens: Number(env.LLM_MAX_TOKENS || 220),
     };
     // Optional, for reasoning models (e.g. "low" keeps Kev quick on the phone).
-    if (env.LLM_REASONING_EFFORT) body.reasoning_effort = env.LLM_REASONING_EFFORT;
+    // gpt-oss takes low/medium/high; Qwen takes none/default, and a phone
+    // call has no time for thinking.
+    if (/gpt-oss/.test(model)) { if (env.LLM_REASONING_EFFORT) body.reasoning_effort = env.LLM_REASONING_EFFORT; }
+    else if (/qwen/i.test(model)) body.reasoning_effort = "none";
     // Always send the tool list: the history may hold a tool call, and some
     // providers reject that without it. "none" asks for words only.
     body.tools = TOOLS;
@@ -113,13 +119,16 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
     }
     if (res.status === 429 && !waited) {
       const after = Number(res.headers.get("retry-after"));
-      if (after > 0 && after <= 3) {
+      // Per-minute limits on the free tier clear in 3 to 6 seconds. On a
+      // phone that is a pause, not a failure: Kev says "hang on" and waits.
+      if (after > 0 && after <= 8) {
         const why = await res.text().catch(() => "");
         chat?.fail("http_429", why);
         waited = true;
+        onWait?.(after);
         await new Promise((ok) => setTimeout(ok, after * 1000));
         if (signal?.aborted) throw new Error("aborted");
-        models.push(models[0]);
+        models.push(model);
         continue;
       }
     }

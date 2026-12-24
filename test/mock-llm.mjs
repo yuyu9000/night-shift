@@ -2,12 +2,20 @@
 // It replies with canned text and a report tool call based on keywords.
 import http from "node:http";
 const port = Number(process.argv[2] || 8799);
+const seen = new Map();
 http.createServer(async (req, res) => {
   let body = "";
   for await (const c of req) body += c;
   const j = JSON.parse(body);
   const last = [...j.messages].reverse().find((m) => m.role === "user" || m.role === "system");
   const said = String(last?.content || "").toLowerCase();
+  // "busy" in the caller's line: the first three tries (every model in the
+  // fallback list) get a per-minute 429, then it clears.
+  if (said.includes("busy") && (seen.get(said) || 0) < 3) {
+    seen.set(said, (seen.get(said) || 0) + 1);
+    res.writeHead(429, { "content-type": "application/json", "retry-after": "2" });
+    return res.end(JSON.stringify({ error: { message: "Rate limit reached on input tokens per minute (ITPM). Please try again in 2s." } }));
+  }
   let text = "Okay okay, um, it's still beeping. What should I check?";
   let tool = null;
   if (said.includes("reboot")) { text = "Rebooting... oh no, it came back even hotter."; tool = { event: "mistake", note: "Rebooted hot servers" }; }

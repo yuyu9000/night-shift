@@ -150,6 +150,7 @@ export function endTurn(span, call, r) {
     "kev.silent_first_reply": Boolean(r.silentFirstReply),
     "kev.fallback_line": Boolean(r.fallbackLine),
     "kev.scripted_line": Boolean(r.scriptedLine),
+    "kev.rate_limit_wait_ms": r.waitedMs || 0,
     "kev.solve_promoted": Boolean(call.promotedSolve),
     "kev.interrupted": Boolean(r.interrupted),
     ...(r.firstWordMs != null ? { "kev.time_to_first_word_ms": r.firstWordMs } : {}),
