@@ -15,6 +15,8 @@ http.createServer(async (req, res) => {
   else if (said.includes("plug") ) { text = "It's humming again! Oh wow, it's cooling down. Thank you so much!"; tool = { event: "solved", note: "AC back on" }; }
   else if (said.includes("silent")) { text = "Hello? Are you still there? It's getting hotter."; }
   if (!j.tools) tool = null;
+  // TOOL_ONLY=1 copies models that answer with the tool call and no words.
+  if (tool && process.env.TOOL_ONLY === "1") text = "";
   res.writeHead(200, { "content-type": "text/event-stream" });
   const send = (d) => res.write(`data: ${JSON.stringify(d)}\n\n`);
   for (const w of text.split(/(?<= )/)) { send({ choices: [{ delta: { content: w } }] }); await new Promise((r) => setTimeout(r, 15)); }

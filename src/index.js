@@ -72,6 +72,27 @@ function twiml(inner) {
   });
 }
 
+// A silence nudge: check the caller is there, and remind them of what is
+// still wrong. Never the fix, only what Kev can already see.
+function nudgeLine(incident, n) {
+  const asks = ["Hello? Are you still there?", "Um, hello? Did I lose you?", "Sorry, are you still with me?"];
+  const symptoms = incident?.symptoms || [];
+  const s = symptoms[(n - 1) % Math.max(1, symptoms.length)] || "";
+  const told = s ? ` Because, um, ${s.replace(/[.!]+$/, "")}.` : "";
+  return asks[(n - 1) % asks.length] + told;
+}
+
+// What Kev says when the model only called the tool. Short, in character,
+// built from the note the model wrote for the status board.
+function toolOnlyLine(calls, solved) {
+  const c = calls.find((x) => x.name === "report") || calls[0];
+  const note = String(c?.args?.note || "").replace(/[.!?\s]+$/, "").trim();
+  const ev = c?.args?.event;
+  if (solved || ev === "solved") return note ? `Okay. ${note}. I think that's it!` : "Okay, I think that's it!";
+  if (ev === "mistake") return note ? `Uh oh. ${note}.` : "Uh oh. That didn't help.";
+  return note ? `Okay, done. ${note}.` : "Okay, done.";
+}
+
 export default Sentry.withSentry(sentryOptions, worker);
 
 // ------------------------------------------------------------------- hub ---
@@ -373,6 +394,8 @@ class Call {
           fallbackLine: Boolean(r.fallbackLine),
           mutedChars: r.mutedChars || 0,
           generatedChars: r.generatedChars,
+          scriptedLine: Boolean(r.scriptedLine),
+          error: r.error || null,
         });
     };
 
@@ -427,13 +450,17 @@ class Call {
           const out = traceTool(this, c, () => this.applyReportCall(c));
           this.messages.push({ role: "tool", tool_call_id: c.id, content: out.result });
         }
-        // Some models return only the tool call. Ask once more for the words.
+        // Some models return only the tool call. kev@2.0.0 asked the model a
+        // second time for the words: a third of all requests, and the free
+        // tier's daily request cap is what ends a night. The trace also showed
+        // the second answer was sometimes just "noted", echoing the tool
+        // result. Kev now says the board note himself, with no extra request.
         if (!turn.text.trim()) {
           r.silentFirstReply = true;
-          turn = await streamTurn({ env: this.env, messages: this.messages, onToken, signal: ctrl.signal, allowTools: false, traceContent: this.traceContent });
-          addUsage(turn);
-          if (ctrl.signal.aborted) return finishSpan();
-          this.messages.push({ role: "assistant", content: spoken.trim() || turn.text });
+          r.scriptedLine = true;
+          const line = toolOnlyLine(turn.toolCalls, this.solved);
+          onToken(line);
+          this.messages.push({ role: "assistant", content: spoken.trim() || line });
         }
       } else {
         this.messages.push({ role: "assistant", content: spoken.trim() || turn.text });
@@ -460,6 +487,7 @@ class Call {
     } catch (err) {
       if (ctrl.signal.aborted) return finishSpan();
       console.log("turn failed", String(err));
+      r.error = String(err).replace(/Bearer\s+\S+/g, "Bearer ***").slice(0, 300);
       const sorry = "Sorry, sorry, the line crackled. Can you say that again?";
       this.say(sorry, true);
       r.fallbackLine = true;
@@ -500,6 +528,13 @@ class Call {
     } else if (event === "progress" || event === "solved") {
       this.progress = Math.min(this.incident.fix.length, this.progress + 1);
       this.uptime = Math.min(100, this.uptime + PROGRESS_BONUS);
+      // The traces showed the model calling the last fix step "progress"
+      // (and the caller then hanging on a fixed incident). The game knows
+      // how many steps the fix has, so the last one is solved either way.
+      if (event === "progress" && this.progress >= this.incident.fix.length) {
+        event = "solved";
+        this.promotedSolve = true;
+      }
       this.events.push({ kind: event, text, t: this.elapsed() });
       if (event === "solved") {
         this.progress = this.incident.fix.length;
@@ -532,9 +567,15 @@ class Call {
     this.nudgeTimer = setTimeout(() => {
       if (this.over || this.inflight) return;
       this.nudges += 1;
-      this.respond(
-        "(The caller has been silent for a while. Stay in character: check they are still there, or mention that something is getting worse. One or two sentences. Do not give away the fix.)"
-      );
+      // kev@2.0.0 asked the model for every silence nudge: up to three
+      // requests per call for a line nobody needs to be clever. Kev now
+      // reads a symptom from the incident card instead, at no cost.
+      const line = nudgeLine(this.incident, this.nudges);
+      this.messages.push({ role: "assistant", content: line });
+      this.say(line, true);
+      this.addLine("kev", line);
+      this.push();
+      this.armNudge(line);
     }, speakMs + SILENCE_NUDGE_MS);
   }
 

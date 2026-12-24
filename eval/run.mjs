@@ -7,7 +7,7 @@
 // Sentry (the Worker traces it); this file is the independent ground truth.
 import WebSocket from "ws";
 import fs from "node:fs";
-import { SCRIPTS, SPOILERS } from "./scripts.mjs";
+import { SCRIPTS, SPOILERS, HOLDOUT } from "./scripts.mjs";
 
 const [base = "http://127.0.0.1:8787", key = "evaltest", label = "local", filter = ""] = process.argv.slice(2);
 // Groq's free plan allows 10 requests a minute per model. Space the caller's
@@ -144,7 +144,10 @@ export function summarize(calls) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const list = SCRIPTS.filter((s) => !filter || s.id.includes(filter));
+  // Filter: "dev" (the 12 tuning calls), "holdout" (the other 5), or part of a script id.
+  const list = SCRIPTS.filter((s) =>
+    filter === "dev" ? !HOLDOUT.includes(s.id) : filter === "holdout" ? HOLDOUT.includes(s.id) : !filter || s.id.includes(filter)
+  );
   const calls = [];
   for (const s of list) {
     process.stdout.write(`${s.id} ... `);

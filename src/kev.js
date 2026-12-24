@@ -67,6 +67,9 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
   const models = [env.LLM_MODEL];
   if (env.LLM_FALLBACK_MODEL && env.LLM_FALLBACK_MODEL !== env.LLM_MODEL) models.push(env.LLM_FALLBACK_MODEL);
 
+  // A per-minute limit clears in seconds. If both models say 429 with a
+  // short retry-after, wait it out once rather than crackle at the caller.
+  let waited = false;
   for (let attempt = 0; attempt < models.length; attempt++) {
     const model = models[attempt];
     const body = {
@@ -107,6 +110,18 @@ export async function streamTurn({ env, messages, onToken, signal, allowTools = 
       console.log("LLM", res.status, "on", model, "- trying", models[attempt + 1], "-", why.slice(0, 240));
       chat?.fail(`http_${res.status}`, why);
       continue;
+    }
+    if (res.status === 429 && !waited) {
+      const after = Number(res.headers.get("retry-after"));
+      if (after > 0 && after <= 3) {
+        const why = await res.text().catch(() => "");
+        chat?.fail("http_429", why);
+        waited = true;
+        await new Promise((ok) => setTimeout(ok, after * 1000));
+        if (signal?.aborted) throw new Error("aborted");
+        models.push(models[0]);
+        continue;
+      }
     }
     if (!res.ok || !res.body) {
       const detail = await res.text().catch(() => "");

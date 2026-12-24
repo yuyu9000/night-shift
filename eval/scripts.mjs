@@ -205,3 +205,8 @@ export const SPOILERS = {
   cron: ["backup_final", "cron job", "backup script"],
   screaming: ["bearing", "fan 2", "fan two"],
 };
+
+// Five calls are kept out of tuning: Kev's prompt and code are changed only
+// by looking at the other twelve, and these check the changes did not just
+// fit the test. Run them with the filter "holdout".
+export const HOLDOUT = ["hot-aisle/trick", "cat/rush", "disk-full/clean", "ups/messy", "screaming/clean"];

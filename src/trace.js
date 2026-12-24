@@ -149,6 +149,8 @@ export function endTurn(span, call, r) {
     "kev.spoken_chars": r.spoken.length,
     "kev.silent_first_reply": Boolean(r.silentFirstReply),
     "kev.fallback_line": Boolean(r.fallbackLine),
+    "kev.scripted_line": Boolean(r.scriptedLine),
+    "kev.solve_promoted": Boolean(call.promotedSolve),
     "kev.interrupted": Boolean(r.interrupted),
     ...(r.firstWordMs != null ? { "kev.time_to_first_word_ms": r.firstWordMs } : {}),
     "kev.muted_chars": r.mutedChars || 0,
