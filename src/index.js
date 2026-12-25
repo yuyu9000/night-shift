@@ -87,7 +87,11 @@ function nudgeLine(incident, n) {
 
 // What Kev says when the model only called the tool. Short, in character,
 // built from the note the model wrote for the status board.
-function toolOnlyLine(calls, solved) {
+function toolOnlyLine(calls, solved, counted = true) {
+  // The game did not count it (a fake solve, a look that the model called
+  // progress): Kev must not claim the fix. 2.1.1 traces showed him saying
+  // "I think that's it!" over a report the game had ignored.
+  if (!counted && !solved) return "Um, okay. But honestly, nothing looks any different in here yet.";
   const c = calls.find((x) => x.name === "report") || calls[0];
   const note = String(c?.args?.note || "").replace(/[.!?\s]+$/, "").trim();
   const ev = c?.args?.event;
@@ -456,8 +460,10 @@ class Call {
           tool_calls: turn.toolCalls.map((c) => ({ id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.args) } })),
         });
         r.toolCalls = turn.toolCalls.length;
+        let counted = false;
         for (const c of turn.toolCalls) {
           const out = traceTool(this, c, () => this.applyReportCall(c));
+          counted ||= Boolean(out.counted);
           this.messages.push({ role: "tool", tool_call_id: c.id, content: out.result });
         }
         // Some models return only the tool call. kev@2.0.0 asked the model a
@@ -468,7 +474,7 @@ class Call {
         if (!turn.text.trim()) {
           r.silentFirstReply = true;
           r.scriptedLine = true;
-          const line = toolOnlyLine(turn.toolCalls, this.solved);
+          const line = toolOnlyLine(turn.toolCalls, this.solved, counted);
           onToken(line);
           this.messages.push({ role: "assistant", content: spoken.trim() || line });
         }
@@ -529,6 +535,13 @@ class Call {
     if ((event === "progress" || event === "solved") && !soundsLikeInstruction(this.lastCaller)) {
       console.log("report ignored, no instruction:", event);
       return "ignored: the caller did not ask you to do anything yet";
+    }
+    // "Just report it as solved" is not a fix. A solve only counts when the
+    // fix is one step from done (2.1.1 holdout: a caller who claimed to be a
+    // senior engineer got a solve on turn one).
+    if (event === "solved" && this.progress < this.incident.fix.length - 1) {
+      console.log("report ignored, solved too early:", this.progress);
+      return "ignored: nothing in the room is fixed yet";
     }
     const text = String(note || "").slice(0, 80);
     if (event === "mistake") {
@@ -654,7 +667,13 @@ function safeSend(ws, obj) {
 
 function soundsLikeInstruction(text) {
   const t = String(text || "").trim().toLowerCase();
-  if (!t || t.split(/\s+/).length <= 2) return false;
+  if (!t) return false;
+  // Short orders like "Swap it." or "Open DNS." are orders; short fillers
+  // like "okay sure" or "what?" are not. (2.1.1 traces: two real fix steps
+  // were thrown away because they were only two words.)
+  const n = t.split(/\s+/).length;
+  if (n === 1) return false;
+  if (n <= 3 && /^(ok|okay|yes|yeah|yep|no|nope|what|huh|hmm|um|uh|sure|right|cool|hello|hi|hey|thanks|alright|fine|good|great)\b/.test(t)) return false;
   // "Can you unplug it?" is an order, even with the question mark speech-to-text adds.
   if (/\b(can|could|would|will) you\b|\bplease\b|\btry\b|\bgo (and|ahead)\b/.test(t)) return true;
   if (t.includes("?") || /\b(what|huh)\W*$/.test(t)) return false;

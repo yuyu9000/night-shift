@@ -35,7 +35,7 @@ PUBLIC_NUMBER = ""
 # to Kev's prompt, model or code so before/after can be compared.
 SENTRY_DSN = "https://953a1eaed657e999290ae6ae2bc6a7e6@o4512651942232064.ingest.us.sentry.io/4512651955273728"
 SENTRY_ENV = "production"
-KEV_RELEASE = "kev@2.1.1"
+KEV_RELEASE = "kev@2.1.2"
 TRACE_CONTENT = "off"
 # LLM_REASONING_EFFORT and LLM_MAX_TOKENS above tune the reasoning model.
 # Secret (optional): EVAL_KEY lets eval/run.mjs place scripted test calls.
