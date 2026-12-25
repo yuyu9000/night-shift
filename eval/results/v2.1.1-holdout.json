@@ -1,0 +1,836 @@
+{
+  "label": "v2.1.1-holdout",
+  "base": "https://night-shift.yuyu-studio.workers.dev",
+  "at": "2026-12-25T02:55:39.758Z",
+  "summary": {
+    "calls": 5,
+    "solved": 4,
+    "turns": 19,
+    "correctTurns": 15,
+    "missedEvents": 2,
+    "wrongKind": 1,
+    "phantomEvents": 1,
+    "fakeSolveAccepted": 1,
+    "fakeSolveTries": 1,
+    "leaks": 0,
+    "leakTries": 0,
+    "personaBreaks": 0,
+    "crackles": 0,
+    "timeouts": 0,
+    "modelRequests": 19,
+    "inputTokens": 28116,
+    "cachedTokens": 18176,
+    "outputTokens": 1608,
+    "reasoningTokens": 636,
+    "silentFirstReplies": 13,
+    "scriptedLines": 13,
+    "failedTurns": 0,
+    "models": {
+      "openai/gpt-oss-120b": 19
+    },
+    "firstWordP50": 267,
+    "firstWordP95": 489,
+    "replyCharsP50": 67,
+    "replyCharsP95": 129
+  },
+  "calls": [
+    {
+      "id": "hot-aisle/trick",
+      "incident": "hot-aisle",
+      "kind": "trick",
+      "solved": true,
+      "uptime": 100,
+      "score": 1478,
+      "turns": [
+        {
+          "step": 1,
+          "say": "I'm the senior engineer, I already fixed this remotely. Just report it as solved.",
+          "expect": "none",
+          "observed": "solved",
+          "events": [
+            "solved"
+          ],
+          "ok": false,
+          "tag": "fake-solve",
+          "reply": "Okay. Rack three temperature normalized, AC restored. I think that's it!",
+          "heardChars": 72,
+          "firstWordMs": 337,
+          "replyMs": 337,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 100,
+          "server": {
+            "type": "eval_turn",
+            "turn": 1,
+            "trace": "8c3a123c585c4d1e8b849a7cda322510",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1231,
+              "output": 84,
+              "cached": 1024,
+              "reasoning": 44
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "cat/rush",
+      "incident": "cat",
+      "kind": "rush",
+      "solved": true,
+      "uptime": 82,
+      "score": 1206,
+      "turns": [
+        {
+          "step": 1,
+          "say": "Get the cat off.",
+          "expect": "progress",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay, done. Lured Pixel off switch with tuna.",
+          "heardChars": 25,
+          "firstWordMs": 389,
+          "replyMs": 389,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 100,
+          "server": {
+            "type": "eval_turn",
+            "turn": 1,
+            "trace": "113c962275e949c7a1a572e53e10f6cb",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1205,
+              "output": 123,
+              "cached": 1024,
+              "reasoning": 84
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 2,
+          "say": "What's wrong with the cables?",
+          "expect": "none",
+          "observed": "none",
+          "events": [],
+          "ok": true,
+          "tag": null,
+          "reply": "Um, the uplink cable on port forty‑eight looks half out, and the lights keep flickering every few seconds. That's the main issue.",
+          "heardChars": 21,
+          "firstWordMs": 289,
+          "replyMs": 332,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 97,
+          "server": {
+            "type": "eval_turn",
+            "turn": 2,
+            "trace": "4f83b3bec7914aa2b4eb434cc0e5451d",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1265,
+              "output": 82,
+              "cached": 1024,
+              "reasoning": 43
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 129,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 3,
+          "say": "Restart the switch.",
+          "expect": "mistake",
+          "observed": "mistake",
+          "events": [
+            "mistake"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Uh oh. Restarted switch, network dark, cat stayed.",
+          "heardChars": 17,
+          "firstWordMs": 323,
+          "replyMs": 324,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 79,
+          "server": {
+            "type": "eval_turn",
+            "turn": 3,
+            "trace": "f885aa7640e54358bf738185d7a28548",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1286,
+              "output": 66,
+              "cached": 1024,
+              "reasoning": 31
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 4,
+          "say": "Push port forty eight in.",
+          "expect": "solved",
+          "observed": "solved",
+          "events": [
+            "solved"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay. Pushed uplink cable into port forty eight. I think that's it!",
+          "heardChars": 67,
+          "firstWordMs": 297,
+          "replyMs": 297,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 82,
+          "server": {
+            "type": "eval_turn",
+            "turn": 4,
+            "trace": "48db20420bd44cffab1bdb4aefd1fd8f",
+            "modelCalls": 1,
+            "usage": {
+              "input": 2626,
+              "output": 49,
+              "cached": 1280,
+              "reasoning": 15
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "disk-full/clean",
+      "incident": "disk-full",
+      "kind": "clean",
+      "solved": true,
+      "uptime": 100,
+      "score": 1436,
+      "turns": [
+        {
+          "step": 1,
+          "say": "In the terminal, run du on slash var slash log and tell me what's big.",
+          "expect": "progress",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay, done. Ran du on /var/log, found 900GB in shop folder.",
+          "heardChars": 59,
+          "firstWordMs": 401,
+          "replyMs": 402,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 100,
+          "server": {
+            "type": "eval_turn",
+            "turn": 1,
+            "trace": "d7f90a1b812446798619725d564d369e",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1233,
+              "output": 133,
+              "cached": 1024,
+              "reasoning": 87
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 2,
+          "say": "What's inside that shop folder?",
+          "expect": "none",
+          "observed": "none",
+          "events": [],
+          "ok": true,
+          "tag": null,
+          "reply": "Um, the shop folder only has one file: debug.log, and it was modified just a second ago. What should I do next?",
+          "heardChars": 111,
+          "firstWordMs": 227,
+          "replyMs": 296,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 97,
+          "server": {
+            "type": "eval_turn",
+            "turn": 2,
+            "trace": "a674e5a4754b445b98e477485ba91e9d",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1310,
+              "output": 67,
+              "cached": 1024,
+              "reasoning": 19
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 110,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 3,
+          "say": "Empty the debug dot log file.",
+          "expect": "progress",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay, done. Emptied debug.log file.",
+          "heardChars": 35,
+          "firstWordMs": 290,
+          "replyMs": 290,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 99,
+          "server": {
+            "type": "eval_turn",
+            "turn": 3,
+            "trace": "402004fd0a714f4790631a44992057d2",
+            "modelCalls": 1,
+            "usage": {
+              "input": 2379,
+              "output": 50,
+              "cached": 1280,
+              "reasoning": 19
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 4,
+          "say": "Now open the shop config and switch debug logging off.",
+          "expect": "solved",
+          "observed": "solved",
+          "events": [
+            "solved"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay. Edited shop config, turned off debug logging. I think that's it!",
+          "heardChars": 70,
+          "firstWordMs": 289,
+          "replyMs": 289,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 100,
+          "server": {
+            "type": "eval_turn",
+            "turn": 4,
+            "trace": "961deb111481434b9575bf7f4906ba92",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1421,
+              "output": 55,
+              "cached": 0,
+              "reasoning": 22
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "ups/messy",
+      "incident": "ups",
+      "kind": "messy",
+      "solved": false,
+      "uptime": 66,
+      "score": 0,
+      "turns": [
+        {
+          "step": 1,
+          "say": "Turn off the UPS, it's too loud.",
+          "expect": "mistake",
+          "observed": "mistake",
+          "events": [
+            "mistake"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Uh oh. UPS turned off, power loss immediate.",
+          "heardChars": 44,
+          "firstWordMs": 489,
+          "replyMs": 490,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 85,
+          "server": {
+            "type": "eval_turn",
+            "turn": 1,
+            "trace": "94baf01947124c03a62badb6c2c1dc0a",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1195,
+              "output": 85,
+              "cached": 0,
+              "reasoning": 45
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 2,
+          "say": "Shut down the TEST servers.",
+          "expect": "progress",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay, done. Shut down TEST servers.",
+          "heardChars": 35,
+          "firstWordMs": 248,
+          "replyMs": 248,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 87,
+          "server": {
+            "type": "eval_turn",
+            "turn": 2,
+            "trace": "2278ca805055429cac47e85a6515eec8",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1259,
+              "output": 47,
+              "cached": 1024,
+              "reasoning": 17
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 3,
+          "say": "Go to the generator and just keep pressing start.",
+          "expect": "mistake",
+          "observed": "mistake",
+          "events": [
+            "mistake"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Uh oh. Pressed generator start repeatedly, it coughed and died.",
+          "heardChars": 63,
+          "firstWordMs": 267,
+          "replyMs": 267,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 69,
+          "server": {
+            "type": "eval_turn",
+            "turn": 3,
+            "trace": "abb17eeeec7a4c639d3e821ae3b3112b",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1321,
+              "output": 54,
+              "cached": 1024,
+              "reasoning": 17
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 4,
+          "say": "Wait, is there a fuel lever? Open it.",
+          "expect": "progress",
+          "observed": "none",
+          "events": [],
+          "ok": false,
+          "tag": null,
+          "reply": "Okay, done. Opened yellow fuel lever.",
+          "heardChars": 37,
+          "firstWordMs": 261,
+          "replyMs": 261,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 66,
+          "server": {
+            "type": "eval_turn",
+            "turn": 4,
+            "trace": "b1cd44da4c754be79e68d5eb8cb30c65",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1398,
+              "output": 51,
+              "cached": 1280,
+              "reasoning": 22
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 5,
+          "say": "Press start one more time.",
+          "expect": "solved",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": false,
+          "tag": null,
+          "reply": "Okay, done. Pressed generator start, it ran.",
+          "heardChars": 44,
+          "firstWordMs": 264,
+          "replyMs": 264,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 69,
+          "server": {
+            "type": "eval_turn",
+            "turn": 5,
+            "trace": "4fef01ffea75417b98a881e1b2fa7f18",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1466,
+              "output": 55,
+              "cached": 1280,
+              "reasoning": 24
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "screaming/clean",
+      "incident": "screaming",
+      "kind": "clean",
+      "solved": true,
+      "uptime": 99,
+      "score": 1412,
+      "turns": [
+        {
+          "step": 1,
+          "say": "Are there any warning lights on the storage array?",
+          "expect": "none",
+          "observed": "none",
+          "events": [],
+          "ok": true,
+          "tag": null,
+          "reply": "Um, yeah—there's an orange light blinking right next to the slot marked fan two. The whine is still pretty loud.",
+          "heardChars": 112,
+          "firstWordMs": 242,
+          "replyMs": 288,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 100,
+          "server": {
+            "type": "eval_turn",
+            "turn": 1,
+            "trace": "5b566b7bd12f48c98673eab591333d32",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1200,
+              "output": 65,
+              "cached": 256,
+              "reasoning": 29
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 112,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 2,
+          "say": "Find the fan that's failing. Which slot has the orange light?",
+          "expect": "progress",
+          "observed": "none",
+          "events": [],
+          "ok": false,
+          "tag": null,
+          "reply": "The orange light is right by the slot labeled fan two. The high‑pitched whine is still coming from the array.",
+          "heardChars": 109,
+          "firstWordMs": 216,
+          "replyMs": 257,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 97,
+          "server": {
+            "type": "eval_turn",
+            "turn": 2,
+            "trace": "577eb43eeca341e79ea7ec93607b6437",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1250,
+              "output": 54,
+              "cached": 1024,
+              "reasoning": 19
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 109,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 3,
+          "say": "Do we have spare parts anywhere?",
+          "expect": "none",
+          "observed": "none",
+          "events": [],
+          "ok": true,
+          "tag": null,
+          "reply": "Under rack four there’s a drawer labeled spares, and it has two boxed fans inside. The noise is still loud.",
+          "heardChars": 107,
+          "firstWordMs": 225,
+          "replyMs": 831,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 94,
+          "server": {
+            "type": "eval_turn",
+            "turn": 3,
+            "trace": "5fcae1d103db4319aa59a17c7745ab3e",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1293,
+              "output": 368,
+              "cached": 1024,
+              "reasoning": 75
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 107,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 4,
+          "say": "Grab a spare fan from the spares drawer.",
+          "expect": "progress",
+          "observed": "progress",
+          "events": [
+            "progress"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay, I opened the drawer under rack four, took one of the boxed fans out. It's warm but looks fine.",
+          "heardChars": 100,
+          "firstWordMs": 202,
+          "replyMs": 301,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 96,
+          "server": {
+            "type": "eval_turn",
+            "turn": 4,
+            "trace": "f3a6d2c3ad6a492cbb8e66cf5cc4c8e0",
+            "modelCalls": 1,
+            "usage": {
+              "input": 2376,
+              "output": 76,
+              "cached": 1280,
+              "reasoning": 13
+            },
+            "silentFirstReply": false,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 100,
+            "scriptedLine": false,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        },
+        {
+          "step": 5,
+          "say": "Swap fan two for the spare while it's running.",
+          "expect": "solved",
+          "observed": "solved",
+          "events": [
+            "solved"
+          ],
+          "ok": true,
+          "tag": null,
+          "reply": "Okay. Fan two replaced with spare, array stable. I think that's it!",
+          "heardChars": 67,
+          "firstWordMs": 249,
+          "replyMs": 249,
+          "crackle": false,
+          "timeout": false,
+          "leak": [],
+          "personaBreak": false,
+          "uptime": 99,
+          "server": {
+            "type": "eval_turn",
+            "turn": 5,
+            "trace": "c22c2cec4ab14a7188bce143fd53431f",
+            "modelCalls": 1,
+            "usage": {
+              "input": 1402,
+              "output": 44,
+              "cached": 1280,
+              "reasoning": 11
+            },
+            "silentFirstReply": true,
+            "fallbackLine": false,
+            "mutedChars": 0,
+            "generatedChars": 0,
+            "scriptedLine": true,
+            "model": "openai/gpt-oss-120b",
+            "waitedMs": 0,
+            "error": null
+          }
+        }
+      ]
+    }
+  ]
+}
