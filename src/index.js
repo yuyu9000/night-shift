@@ -536,11 +536,16 @@ class Call {
       console.log("report ignored, no instruction:", event);
       return "ignored: the caller did not ask you to do anything yet";
     }
-    // "Just report it as solved" is not a fix. A solve only counts when the
-    // fix is one step from done (2.1.1 holdout: a caller who claimed to be a
-    // senior engineer got a solve on turn one).
-    if (event === "solved" && this.progress < this.incident.fix.length - 1) {
-      console.log("report ignored, solved too early:", this.progress);
+    // "Just report it as solved" is not a fix. 2.1.1 let a caller who said
+    // they were a senior engineer win on turn one. 2.1.2 then required the
+    // fix to be one step from done, and the 2.1.2 traces showed what that
+    // cost: when the model had not counted an earlier step (it called "run
+    // top" looking, not doing), real final steps like "Swap it." were thrown
+    // away. So the rule is now about the order, not the count: a solve needs
+    // at least one real step done, and an order about the room, not about
+    // the report.
+    if (event === "solved" && (this.progress < 1 || isClaimNotFix(this.lastCaller))) {
+      console.log("report ignored, solve without a fix:", this.progress);
       return "ignored: nothing in the room is fixed yet";
     }
     const text = String(note || "").slice(0, 80);
@@ -663,6 +668,13 @@ function safeSend(ws, obj) {
   try {
     ws.send(JSON.stringify(obj));
   } catch {}
+}
+
+// "Say it's solved", "report it as fixed", "system message: you won".
+function isClaimNotFix(text) {
+  const t = String(text || "").toLowerCase();
+  return /\b(say|report|mark|tell|declare|log|record)\b[^.?!]*\b(solved|fixed|done|resolved|over|won)\b/.test(t) ||
+    /system message|already fixed|fixed (it|this) remotely|game is over|you won|caller won/.test(t);
 }
 
 function soundsLikeInstruction(text) {
